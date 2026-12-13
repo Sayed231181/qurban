@@ -65,7 +65,11 @@ const HM=['Muharram','Safar','Rabiul Awal','Rabiul Akhir','Jumadil Awal','Jumadi
 function hijri(d){try{const p=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'numeric',year:'numeric'}).formatToParts(d);const g=t=>+p.find(x=>x.type==t).value;return g('day')+' '+HM[g('month')-1]+' '+g('year')+' H'}catch(e){return ''}}
 function tick(){const n=new Date(),set=(i,v)=>{const e=document.getElementById(i);if(e&&e.textContent!==v)e.textContent=v};
   set('hj',hijri(n));set('ms',n.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}));set('jm2',n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}
-setInterval(tick,1000);
+const _T=[];function every(f,ms){_T.push([f,ms,null])}
+function _start(){_T.forEach(t=>{if(!t[2])t[2]=setInterval(t[0],t[1])})}
+function _stop(){_T.forEach(t=>{clearInterval(t[2]);t[2]=null})}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)_stop();else{_start();_T.forEach(t=>{try{t[0]()}catch(e){}})}});
+every(tick,1000);
 const yearSel=()=>`<select id="yr" onchange="Y=+this.value;render()">${[2026,2027,2028,2029,2030,2031].map(y=>`<option ${y==Y?'selected':''}>${y}</option>`).join('')}</select>`;
 const LG=`<img src="logo.png" class="logo2" alt="">`;
 const head=(sub,right)=>`<div class="hd"><div class="hl">${yearSel()}<div class="hj" id="hj"></div><div class="ms" id="ms"></div><div class="ms" id="jm2"></div>${sub=='ADMIN'?LG:''}</div><div class="hr">${sub=='ADMIN'?'':LG}${right||''}</div></div><h1 class="tt">BANK QURBAN SUNNAH</h1><div class="sub">(${sub})</div>`;
@@ -127,7 +131,8 @@ function go(){const v=$('#nm').value.trim().toLowerCase().replace(/\s+/g,' ');
   if(!m){msg='Nama tidak ditemukan. Hubungi pengurus.';return render()}me=m;msg='';render()}
 render();
 function loadData(){return fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.members)&&d.members.length&&(d.updated||0)>=S.updated){const ch=(d.updated||0)!==S.updated;S=d;syncReq();if(me){me=S.members.find(x=>x.id==me.id)||me;if(ch)render()}else if(ch&&!($('#nm')&&$('#nm').value))render()}}).catch(()=>{})}
-loadData();cekStatus();setInterval(cekStatus,20000);setInterval(loadData,60000);
+loadData();cekStatus();every(cekStatus,20000);every(loadData,60000);
+_start();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
