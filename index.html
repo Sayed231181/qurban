@@ -69,19 +69,64 @@ setInterval(tick,1000);
 const yearSel=()=>`<select id="yr" onchange="Y=+this.value;render()">${[2026,2027,2028,2029,2030,2031].map(y=>`<option ${y==Y?'selected':''}>${y}</option>`).join('')}</select>`;
 const LG=`<img src="logo.png" class="logo2" alt="">`;
 const head=(sub,right)=>`<div class="hd"><div class="hl">${yearSel()}<div class="hj" id="hj"></div><div class="ms" id="ms"></div><div class="ms" id="jm2"></div>${sub=='ADMIN'?LG:''}</div><div class="hr">${sub=='ADMIN'?'':LG}${right||''}</div></div><h1 class="tt">BANK QURBAN SUNNAH</h1><div class="sub">(${sub})</div>`;
-let me=null,msg='';
+let me=null,msg='',rmsg='';
+const NTFY='https://ntfy.sh/bqs-ac5ea46c636948fc51f2',rk='bqs-req';
+const getR=()=>{try{return JSON.parse(localStorage.getItem(rk)||'[]')}catch(e){return []}};
+const setR=l=>{try{localStorage.setItem(rk,JSON.stringify(l))}catch(e){}};
+function fmtJ(el){el.value=el.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+const tdy=()=>{const n=new Date(),p=v=>String(v).padStart(2,'0');return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())};
+const ascii=s=>String(s).replace(/[^\x20-\x7E]/g,'');
+const imgK=id=>'bqs-img-'+id,delImg=id=>{try{localStorage.removeItem(imgK(id))}catch(e){}};
+function compress(f){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(),'image/jpeg',0.7)};im.onerror=()=>rej();im.src=u})}
+const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+const d2b=d=>{const a=d.split(','),bs=atob(a[1]),u=new Uint8Array(bs.length);for(let i=0;i<bs.length;i++)u[i]=bs.charCodeAt(i);return new Blob([u],{type:'image/jpeg'})};
+const sbOK=()=>!!(S.sb&&S.sb.url&&S.sb.key);
+const sbH=()=>{const k=S.sb.key;return k.startsWith('sb_')?{apikey:k}:{apikey:k,Authorization:'Bearer '+k}};
+async function cekSb(){const w=getR().filter(r=>r.st=='wait');if(!w.length)return;
+  try{const x=await fetch(S.sb.url+'/rest/v1/pengajuan?select=id,st&id=in.('+w.map(r=>r.id).join(',')+')',{headers:sbH()});if(!x.ok)throw 0;const rows=await x.json(),all=getR();let ch=false;
+    rows.forEach(o=>{const r=all.find(z=>z.id==o.id);if(r&&r.st=='wait'&&(o.st=='ok'||o.st=='no')){r.st=o.st;ch=true;delImg(r.id)}});
+    if(ch){setR(all);if(me)render();loadData()}}catch(e){}}
+async function kirim(r,m,pri,title){const line=m.nama+' mengajukan tambah saldo '+rp(r.j)+(r.n?' - '+r.n:'')+' | T: req | ID: '+r.id+' | NID: '+r.nid+' | J: '+r.j+' | D: '+(r.d||'');
+  let img='';try{img=localStorage.getItem(imgK(r.id))||''}catch(e){}
+  if(sbOK()){const y=await fetch(S.sb.url+'/rest/v1/pengajuan',{method:'POST',headers:Object.assign({'Content-Type':'application/json','Prefer':'return=minimal'},sbH()),body:JSON.stringify({id:r.id,nid:r.nid,nama:m.nama,j:r.j,d:r.d||null,n:r.n||'',foto:img||null,st:'wait'})});
+    if(!y.ok&&y.status!=409)throw 0;
+    fetch(NTFY,{method:'POST',headers:{'Title':'Pengajuan Tambah Saldo','Priority':'4'},body:line}).catch(()=>{});return}
+  const x=img?await fetch(NTFY,{method:'PUT',headers:{'Filename':'bukti.jpg','Title':title,'Priority':pri,'Message':ascii(line),'X-Sequence-ID':'req-'+r.id},body:d2b(img)})
+    :await fetch(NTFY,{method:'POST',headers:{'Title':title,'Priority':pri,'X-Sequence-ID':'req-'+r.id},body:line});
+  if(!x.ok)throw 0}
+async function ajukan(){const m=me;if(!m)return;const j=+($('#tj').value||'').replace(/\D/g,''),n=($('#tn').value||'').trim().slice(0,80),d=$('#td').value||tdy(),f=$('#tf').files&&$('#tf').files[0];
+  if(!(j>0)||j>1e10){rmsg='Isi jumlah dengan benar.';return render()}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>tdy()){rmsg='Tanggal setoran tidak boleh lebih dari hari ini.';return render()}
+  const id=Math.random().toString(36).slice(2,10),r={id,nid:m.id,j,n,d,ts:Date.now(),st:'wait'};
+  try{rmsg='Mengirim...';render();
+    if(f){const du=await b2d(await compress(f));try{localStorage.setItem(imgK(id),du)}catch(e){}}
+    await kirim(r,m,'4','Pengajuan Tambah Saldo');
+    const l=getR();l.push(r);setR(l);rmsg='Pengajuan terkirim. Saldo bertambah setelah disetujui admin.';render()
+  }catch(e){delImg(id);rmsg='Gagal mengirim. Periksa internet lalu coba lagi.';render()}}
+function syncReq(){const all=getR();let ch=false;all.forEach(r=>{if(r.st!='wait')return;if(S.members.some(m=>m.trx.some(t=>t.rid==r.id))){r.st='ok';ch=true;delImg(r.id)}else if((S.rej||[]).includes(r.id)){r.st='no';ch=true;delImg(r.id)}});if(ch){setR(all);if(me)render()}}
+async function ulang(){if(sbOK())return;const all=getR(),now=Date.now();let ch=false;for(const r of all){if(r.st!='wait'||now-(r.last||r.ts)<36e5)continue;const m=S.members.find(x=>x.id==r.nid);if(!m)continue;try{await kirim(r,m,'1','Pengingat Pengajuan Saldo');r.last=now;ch=true}catch(e){}}if(ch)setR(all)}
+async function kirimUlang(id){const all=getR(),r=all.find(x=>x.id==id),m=r&&S.members.find(x=>x.id==r.nid);if(!r||!m)return;try{await kirim(r,m,'4','Pengajuan Tambah Saldo');r.last=Date.now();setR(all);rmsg='Pengajuan dikirim ulang ke admin.'}catch(e){rmsg='Gagal mengirim ulang. Periksa internet.'}render()}
+function tutup(id){const l=getR(),r=l.find(x=>x.id==id);if(r){r.dis=true;delImg(id);setR(l);render()}}
+async function cekStatus(){ulang();if(!getR().some(r=>r.st=='wait'))return;if(sbOK())return cekSb();
+  try{const t=await (await fetch(NTFY+'/json?poll=1&since=12h',{cache:'no-store'})).text();let ch=false;const all=getR();
+    t.split('\n').forEach(x=>{try{const o=JSON.parse(x);if(o.event!='message')return;const k=/T:\s*dec\s*\|\s*ID:\s*(\w+)\s*\|\s*S:\s*(ok|no)/.exec(o.message||'');if(!k)return;const r=all.find(z=>z.id==k[1]);if(r&&r.st=='wait'){r.st=k[2];ch=true;delImg(r.id)}}catch(e){}});
+    if(ch){setR(all);if(me)render();loadData()}}catch(e){}}
+
 function render(){const a=$('#app');
   if(!me){a.innerHTML=head('NASABAH')+`<div class="card"><label class="mu">Nama Nasabah</label><input id="nm" placeholder="Ketik nama sesuai daftar" autocomplete="off" style="text-align:center" onkeydown="if(event.key=='Enter')go()"><button onclick="go()">Masuk</button><div class="err">${esc(msg)}</div><div class="mu">🕒 Data terakhir diperbarui admin: ${upd()}</div></div>`;tick();return}
   const m=me,s=saldoY(m),p=pctY(m),L=trxY(m);
   a.innerHTML=head('NASABAH')+`<div class="card"><h1 style="text-align:center;margin:0">${esc(m.nama)}</h1></div>
   <div class="card"><div class="mu">Saldo s.d. ${cutLabel(Y)}</div><div class="big">${rp(s)}</div>${(saldoY(m,Y-1)||Y>2026)?`<div class="mu">Saldo bawaan dari periode sebelumnya: ${rp(saldoY(m,Y-1))}</div>`:''}${m.target>0?`<div class="bar"><i style="width:${p}%"></i></div><div class="mu">${p.toFixed(0)}% dari target ${rp(m.target)} · kurang ${rp(Math.max(0,m.target-s))}</div>`:''}</div>
-  <div class="card"><h2>Riwayat Transaksi Periode ${Y}</h2>${L.length?[...L].sort((x,y)=>y.d.localeCompare(x.d)).map(t=>`<div class="it"><div><b style="color:${t.j<0?'var(--rd)':'var(--pr)'}">${t.j<0?'Debit − ':'Kredit + '}${rp(Math.abs(t.j))}</b><div class="mu">${fd(t.d)}${t.n?' · '+esc(t.n):''}</div></div></div>`).join(''):'<div class="mu">Belum ada transaksi pada periode ini.</div>'}</div>
+  <div class="card"><h2>Tambah Saldo</h2><div class="mu">Isi jumlah setoran Anda. Saldo bertambah setelah disetujui admin.</div><input id="tj" inputmode="numeric" placeholder="Jumlah (Rp)" oninput="fmtJ(this)" autocomplete="off" style="text-align:center"><label class="mu">Tanggal setoran</label><input id="td" type="date" value="${tdy()}" style="text-align:center"><input id="tn" placeholder="Catatan (mis. transfer BRI)" style="text-align:center"><label class="mu">Foto bukti transfer (opsional)</label><input id="tf" type="file" accept="image/*"><button onclick="ajukan()">Ajukan Tambah Saldo</button><div class="mu" style="margin-top:6px">${esc(rmsg)}</div></div>
+  ${(()=>{const L=getR().filter(r=>r.nid==m.id&&!r.dis);return L.length?`<div class="card"><h2>Pengajuan Saya</h2>${L.slice(-5).reverse().map(r=>`<div class="it"><div><b>${rp(r.j)}</b><div class="mu">${new Date(r.ts).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}${r.d?' · tgl '+fd(r.d):''}${r.n?' · '+esc(r.n):''}</div></div><div style="text-align:right"><b style="color:${r.st=='ok'?'var(--pr)':r.st=='no'?'var(--rd)':'var(--mu)'}">${r.st=='ok'?'Disetujui':r.st=='no'?'Ditolak':'Menunggu'}</b><br>${r.st=='wait'?`<button class="s" onclick="kirimUlang('${r.id}')">Kirim Ulang</button>`:`<button class="s" onclick="tutup('${r.id}')">OK</button>`}</div></div>`).join('')}</div>`:''})()}
+  <div class="card"><h2>Riwayat Transaksi Periode ${Y}</h2>${L.length?[...L].sort((x,y)=>y.d.localeCompare(x.d)).map(t=>`<div class="it"><div><b style="color:${t.j<0?'var(--rd)':'var(--pr)'}">${t.j<0?'Debit − ':'Kredit + '}${rp(Math.abs(t.j))}</b><div class="mu">${fd(t.d)}${t.w?' '+t.w:''}${t.n?' · '+esc(t.n):''}</div></div></div>`).join(''):'<div class="mu">Belum ada transaksi pada periode ini.</div>'}</div>
   <button class="s" onclick="me=null;msg='';render()">Keluar</button><div class="mu" style="margin-top:10px">🕒 Data terakhir diperbarui admin:<br>${upd()}</div>`;tick()}
 function go(){const v=$('#nm').value.trim().toLowerCase().replace(/\s+/g,' ');
   const m=S.members.find(x=>x.nama.trim().toLowerCase().replace(/\s+/g,' ')==v);
   if(!m){msg='Nama tidak ditemukan. Hubungi pengurus.';return render()}me=m;msg='';render()}
 render();
-fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.members)&&d.members.length&&(d.updated||0)>=S.updated){S=d;if(!me)render()}}).catch(()=>{});
+function loadData(){return fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.members)&&d.members.length&&(d.updated||0)>=S.updated){const ch=(d.updated||0)!==S.updated;S=d;syncReq();if(me){me=S.members.find(x=>x.id==me.id)||me;if(ch)render()}else if(ch&&!($('#nm')&&$('#nm').value))render()}}).catch(()=>{})}
+loadData();cekStatus();setInterval(cekStatus,20000);setInterval(loadData,60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
