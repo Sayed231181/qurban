@@ -70,7 +70,7 @@ const yearSel=()=>`<select id="yr" onchange="Y=+this.value;render()">${[2026,202
 const LG=`<img src="logo.png" class="logo2" alt="">`;
 const head=(sub,right)=>`<div class="hd"><div class="hl">${yearSel()}<div class="hj" id="hj"></div><div class="ms" id="ms"></div><div class="ms" id="jm2"></div>${sub=='ADMIN'?LG:''}</div><div class="hr">${sub=='ADMIN'?'':LG}${right||''}</div></div><h1 class="tt">BANK QURBAN SUNNAH</h1><div class="sub">(${sub})</div>`;
 let me=null,msg='',rmsg='';
-const NTFY='https://ntfy.sh/bqs-ac5ea46c636948fc51f2',rk='bqs-req';
+const ADM='https://sayed231181.github.io/adm-x7k2q/',NTFY='https://ntfy.sh/bqs-ac5ea46c636948fc51f2',rk='bqs-req';
 const getR=()=>{try{return JSON.parse(localStorage.getItem(rk)||'[]')}catch(e){return []}};
 const setR=l=>{try{localStorage.setItem(rk,JSON.stringify(l))}catch(e){}};
 function fmtJ(el){el.value=el.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
@@ -90,9 +90,9 @@ async function kirim(r,m,pri,title){const line=m.nama+' mengajukan tambah saldo 
   let img='';try{img=localStorage.getItem(imgK(r.id))||''}catch(e){}
   if(sbOK()){const y=await fetch(S.sb.url+'/rest/v1/pengajuan',{method:'POST',headers:Object.assign({'Content-Type':'application/json','Prefer':'return=minimal'},sbH()),body:JSON.stringify({id:r.id,nid:r.nid,nama:m.nama,j:r.j,d:r.d||null,n:r.n||'',foto:img||null,st:'wait'})});
     if(!y.ok&&y.status!=409)throw 0;
-    fetch(NTFY,{method:'POST',headers:{'Title':'Pengajuan Tambah Saldo','Priority':'4'},body:line}).catch(()=>{});return}
-  const x=img?await fetch(NTFY,{method:'PUT',headers:{'Filename':'bukti.jpg','Title':title,'Priority':pri,'Message':ascii(line),'X-Sequence-ID':'req-'+r.id},body:d2b(img)})
-    :await fetch(NTFY,{method:'POST',headers:{'Title':title,'Priority':pri,'X-Sequence-ID':'req-'+r.id},body:line});
+    fetch(NTFY,{method:'POST',headers:{'Title':'Pengajuan Tambah Saldo','Priority':'4','Click':ADM},body:line}).catch(()=>{});return}
+  const x=img?await fetch(NTFY,{method:'PUT',headers:{'Filename':'bukti.jpg','Title':title,'Priority':pri,'Click':ADM,'Message':ascii(line),'X-Sequence-ID':'req-'+r.id},body:d2b(img)})
+    :await fetch(NTFY,{method:'POST',headers:{'Title':title,'Priority':pri,'Click':ADM,'X-Sequence-ID':'req-'+r.id},body:line});
   if(!x.ok)throw 0}
 async function ajukan(){const m=me;if(!m)return;const j=+($('#tj').value||'').replace(/\D/g,''),n=($('#tn').value||'').trim().slice(0,80),d=$('#td').value||tdy(),f=$('#tf').files&&$('#tf').files[0];
   if(!(j>0)||j>1e10){rmsg='Isi jumlah dengan benar.';return render()}
