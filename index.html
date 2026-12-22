@@ -91,32 +91,33 @@ async function cekSb(){const w=getR().filter(r=>r.st=='wait');if(!w.length)retur
   try{const x=await fetch(S.sb.url+'/rest/v1/pengajuan?select=id,st&id=in.('+w.map(r=>r.id).join(',')+')',{headers:sbH()});if(!x.ok)throw 0;const rows=await x.json(),all=getR();let ch=false;
     rows.forEach(o=>{const r=all.find(z=>z.id==o.id);if(r&&r.st=='wait'&&(o.st=='ok'||o.st=='no')){r.st=o.st;ch=true;delImg(r.id)}});
     if(ch){setR(all);if(me)render();loadData()}}catch(e){}}
-const qs=(t,pr)=>'?title='+encodeURIComponent(t)+'&priority='+pr+'&click='+encodeURIComponent(ADM);
-async function kirim(r,m,pri,title){const line=m.nama+' mengajukan tambah saldo '+rp(r.j)+(r.n?' - '+r.n:'')+' | T: req | ID: '+r.id+' | NID: '+r.nid+' | J: '+r.j+' | D: '+(r.d||'');
+async function kirim(r,m,pri,title){
+  if(!sbOK())throw new Error('pengajuan online belum diaktifkan admin, gunakan tombol WhatsApp di bawah');
   let img='';try{img=localStorage.getItem(imgK(r.id))||''}catch(e){}
-  if(sbOK()){let y;
-    try{y=await fetch(S.sb.url+'/rest/v1/pengajuan',{method:'POST',headers:Object.assign({'Content-Type':'application/json','Prefer':'return=minimal'},sbH()),body:JSON.stringify({id:r.id,nid:r.nid,nama:m.nama,j:r.j,d:r.d||null,n:r.n||'',foto:img||null,st:'wait'})})}
-    catch(e){throw new Error('tidak bisa menghubungi server penyimpanan (alamat Supabase salah atau diblokir)')}
-    if(!y.ok&&y.status!=409){let t='';try{t=(await y.text()).slice(0,140)}catch(e){}throw new Error('server penyimpanan menolak, kode '+y.status+' '+t)}
-    fetch(NTFY+qs('Pengajuan Tambah Saldo','4'),{method:'POST',body:line}).catch(()=>{});return}
-  let x;
-  try{x=img?await fetch(NTFY+qs(title,pri)+'&filename=bukti.jpg&message='+encodeURIComponent(ascii(line)),{method:'PUT',body:d2b(img)}):await fetch(NTFY+qs(title,pri),{method:'POST',body:line})}
-  catch(e){throw new Error('tidak bisa menghubungi ntfy.sh')}
-  if(!x.ok)throw new Error('ntfy.sh menolak, kode '+x.status)}
+  let y;
+  try{y=await fetch(S.sb.url+'/rest/v1/pengajuan',{method:'POST',headers:Object.assign({'Content-Type':'application/json','Prefer':'return=minimal'},sbH()),body:JSON.stringify({id:r.id,nid:r.nid,nama:m.nama,j:r.j,d:r.d||null,n:r.n||'',foto:img||null,st:'wait'})})}
+  catch(e){throw new Error('tidak bisa menghubungi server penyimpanan (alamat Supabase salah atau diblokir)')}
+  if(!y.ok&&y.status!=409){let t='';try{t=(await y.text()).slice(0,140)}catch(e){}throw new Error('server penyimpanan menolak, kode '+y.status+' '+t)}}
+function waAdmin(){const m=me;if(!m)return;const j=+($('#tj').value||'').replace(/\D/g,''),d=$('#td').value||tdy(),n=($('#tn').value||'').trim();
+  if(!(j>0)){rmsg='Isi jumlah dulu sebelum mengabari admin.';return render()}
+  let ph=String(S.wa||'').replace(/\D/g,'');if(ph.startsWith('0'))ph='62'+ph.slice(1);
+  const t='Assalamualaikum Admin, saya '+m.nama+' mengajukan tambah saldo Bank Qurban Sunnah sebesar '+rp(j)+' (tanggal setoran '+fd(d)+')'+(n?'. Catatan: '+n:'')+'. Bukti transfer saya lampirkan di chat ini. Mohon dicek. Jazakumullah khairan.';
+  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(t),'_blank')}
 async function ajukan(){const m=me;if(!m)return;const j=+($('#tj').value||'').replace(/\D/g,''),n=($('#tn').value||'').trim().slice(0,80),d=$('#td').value||tdy(),f=$('#tf').files&&$('#tf').files[0];
   if(!(j>0)||j>1e10){rmsg='Isi jumlah dengan benar.';return render()}
+  if(!sbOK()){rmsg='Pengajuan online belum aktif. Tekan tombol WhatsApp di bawah untuk mengabari admin.';return render()}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>tdy()){rmsg='Tanggal setoran tidak boleh lebih dari hari ini.';return render()}
   const id=Math.random().toString(36).slice(2,10),r={id,nid:m.id,j,n,d,ts:Date.now(),st:'wait'};
   try{rmsg='Mengirim...';render();
     if(f){const du=await b2d(await compress(f));try{localStorage.setItem(imgK(id),du)}catch(e){}}
     await kirim(r,m,'4','Pengajuan Tambah Saldo');
-    const l=getR();l.push(r);setR(l);rmsg='Pengajuan terkirim. Saldo bertambah setelah disetujui admin.';render()
+    const l=getR();l.push(r);setR(l);rmsg='Pengajuan terkirim. Saldo bertambah setelah disetujui admin. Anda juga bisa mengabari admin lewat tombol WhatsApp.';render()
   }catch(e){delImg(id);rmsg='Gagal mengirim: '+((e&&e.message)||'periksa internet')+'.';render()}}
 function syncReq(){const all=getR();let ch=false;all.forEach(r=>{if(r.st!='wait')return;if(S.members.some(m=>m.trx.some(t=>t.rid==r.id))){r.st='ok';ch=true;delImg(r.id)}else if((S.rej||[]).includes(r.id)){r.st='no';ch=true;delImg(r.id)}});if(ch){setR(all);if(me)render()}}
-async function ulang(){if(sbOK())return;const all=getR(),now=Date.now();let ch=false;for(const r of all){if(r.st!='wait'||now-(r.last||r.ts)<36e5)continue;const m=S.members.find(x=>x.id==r.nid);if(!m)continue;try{await kirim(r,m,'1','Pengingat Pengajuan Saldo');r.last=now;ch=true}catch(e){}}if(ch)setR(all)}
+async function ulang(){return;const all=getR(),now=Date.now();let ch=false;for(const r of all){if(r.st!='wait'||now-(r.last||r.ts)<36e5)continue;const m=S.members.find(x=>x.id==r.nid);if(!m)continue;try{await kirim(r,m,'1','Pengingat Pengajuan Saldo');r.last=now;ch=true}catch(e){}}if(ch)setR(all)}
 async function kirimUlang(id){const all=getR(),r=all.find(x=>x.id==id),m=r&&S.members.find(x=>x.id==r.nid);if(!r||!m)return;try{await kirim(r,m,'4','Pengajuan Tambah Saldo');r.last=Date.now();setR(all);rmsg='Pengajuan dikirim ulang ke admin.'}catch(e){rmsg='Gagal mengirim ulang. Periksa internet.'}render()}
 function tutup(id){const l=getR(),r=l.find(x=>x.id==id);if(r){r.dis=true;delImg(id);setR(l);render()}}
-async function cekStatus(){ulang();if(!getR().some(r=>r.st=='wait'))return;if(sbOK())return cekSb();
+async function cekStatus(){ulang();if(!getR().some(r=>r.st=='wait'))return;return sbOK()?cekSb():null;
   try{const t=await (await fetch(NTFY+'/json?poll=1&since=12h',{cache:'no-store'})).text();let ch=false;const all=getR();
     t.split('\n').forEach(x=>{try{const o=JSON.parse(x);if(o.event!='message')return;const k=/T:\s*dec\s*\|\s*ID:\s*(\w+)\s*\|\s*S:\s*(ok|no)/.exec(o.message||'');if(!k)return;const r=all.find(z=>z.id==k[1]);if(r&&r.st=='wait'){r.st=k[2];ch=true;delImg(r.id)}}catch(e){}});
     if(ch){setR(all);if(me)render();loadData()}}catch(e){}}
@@ -126,7 +127,7 @@ function render(){const a=$('#app');
   const m=me,s=saldoY(m),p=pctY(m),L=trxY(m);
   a.innerHTML=head('NASABAH')+`<div class="card"><h1 style="text-align:center;margin:0">${esc(m.nama)}</h1></div>
   <div class="card"><div class="mu" style="font-weight:700;letter-spacing:.3px">${(()=>{const d=lastIn(m);return d?'SALDO SAMPAI '+new Date(d+'T12:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}).toUpperCase():'SALDO'})()}</div><div class="big">${rp(s)}</div>${(saldoY(m,Y-1)||Y>2026)?`<div class="mu">Saldo bawaan dari periode sebelumnya: ${rp(saldoY(m,Y-1))}</div>`:''}${m.target>0?`<div class="bar"><i style="width:${p}%"></i></div><div class="mu">${p.toFixed(0)}% dari target ${rp(m.target)} · kurang ${rp(Math.max(0,m.target-s))}</div>`:''}</div>
-  <div class="card"><h2>Tambah Saldo</h2><div class="mu">Isi jumlah setoran Anda. Saldo bertambah setelah disetujui admin.</div><input id="tj" inputmode="numeric" placeholder="Jumlah (Rp)" oninput="fmtJ(this)" autocomplete="off" style="text-align:center"><label class="mu">Tanggal setoran</label><input id="td" type="date" value="${tdy()}" style="text-align:center"><input id="tn" placeholder="Catatan (mis. transfer BRI)" style="text-align:center"><label class="mu">Foto bukti transfer (opsional)</label><input id="tf" type="file" accept="image/*"><button onclick="ajukan()">Ajukan Tambah Saldo</button><div class="mu" style="margin-top:6px">${esc(rmsg)}</div></div>
+  <div class="card"><h2>Tambah Saldo</h2><div class="mu">Isi jumlah setoran Anda. Saldo bertambah setelah disetujui admin.</div><input id="tj" inputmode="numeric" placeholder="Jumlah (Rp)" oninput="fmtJ(this)" autocomplete="off" style="text-align:center"><label class="mu">Tanggal setoran</label><input id="td" type="date" value="${tdy()}" style="text-align:center"><input id="tn" placeholder="Catatan (mis. transfer BRI)" style="text-align:center"><label class="mu">Foto bukti transfer (opsional)</label><input id="tf" type="file" accept="image/*"><button onclick="ajukan()">Ajukan Tambah Saldo</button><button class="s" style="margin-top:6px" onclick="waAdmin()">📲 Kabari Admin via WhatsApp</button><div class="mu" style="margin-top:6px">${esc(rmsg)}</div></div>
   ${(()=>{const L=getR().filter(r=>r.nid==m.id&&!r.dis);return L.length?`<div class="card"><h2>Pengajuan Saya</h2>${L.slice(-5).reverse().map(r=>`<div class="it"><div><b>${rp(r.j)}</b><div class="mu">${new Date(r.ts).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}${r.d?' · tgl '+fd(r.d):''}${r.n?' · '+esc(r.n):''}</div></div><div style="text-align:right"><b style="color:${r.st=='ok'?'var(--pr)':r.st=='no'?'var(--rd)':'var(--mu)'}">${r.st=='ok'?'Disetujui':r.st=='no'?'Ditolak':'Menunggu'}</b><br>${r.st=='wait'?`<button class="s" onclick="kirimUlang('${r.id}')">Kirim Ulang</button>`:`<button class="s" onclick="tutup('${r.id}')">OK</button>`}</div></div>`).join('')}</div>`:''})()}
   <div class="card"><h2>Riwayat Transaksi Periode ${Y}</h2>${L.length?[...L].sort((x,y)=>y.d.localeCompare(x.d)).map(t=>`<div class="it"><div><b style="color:${t.j<0?'var(--rd)':'var(--pr)'}">${t.j<0?'Debit − ':'Kredit + '}${rp(Math.abs(t.j))}</b><div class="mu">${fd(t.d)}${t.w?' '+t.w:''}${t.n?' · '+esc(t.n):''}</div></div></div>`).join(''):'<div class="mu">Belum ada transaksi pada periode ini.</div>'}</div>
   <button class="s" onclick="me=null;msg='';render()">Keluar</button><div class="mu" style="margin-top:10px">🕒 Data terakhir diperbarui admin:<br>${upd()}</div>`;tick()}
